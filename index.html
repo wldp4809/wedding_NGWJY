@@ -205,24 +205,58 @@
 
     /* Lightbox */
     .lightbox {
-      position: fixed; inset: 0; z-index: 100; background: rgba(7, 19, 38, 0.92);
-      display: none; align-items: center; justify-content: center; padding: 16px;
+      position: fixed; inset: 0; z-index: 100; background: rgba(7, 19, 38, 0.95);
+      backdrop-filter: blur(4px); display: none; overflow: hidden;
+      user-select: none; -webkit-user-select: none; touch-action: pan-y;
     }
-    .lightbox.open { display: flex; }
-    .lb-panel {
-      width: 100%; max-width: 380px; max-height: calc(100dvh - 32px); overflow-y: auto; background: var(--navy); color: var(--ivory);
-      border-radius: 24px; border: 1px solid rgba(197, 155, 78, 0.35); padding: 20px;
+    .lightbox.open { display: block; }
+    .lb-track {
+      display: flex; width: 100%; height: 100%;
+      transform: translate3d(-100%, 0, 0); will-change: transform;
     }
-    .lb-frame {
-      aspect-ratio: 3 / 4; border-radius: 44px; border: 6px solid #E7E2D6; background: #13294B;
-      padding: 4px; overflow: hidden; margin: 12px 0;
+    .lb-slide {
+      width: 100%; height: 100%; flex: 0 0 100%;
+      display: flex; align-items: center; justify-content: center;
+      padding: 12px 8px;
     }
-    .lb-inner {
-      width: 100%; height: 100%; border-radius: 36px; overflow: hidden;
-      background: linear-gradient(180deg, #163663 0%, #3A6094 55%, #D9C7A7 100%);
-      display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+    .lb-photo-box {
+      width: 96vw; height: 94dvh;
+      display: flex; align-items: center; justify-content: center;
     }
-    .lb-inner img { width: 100%; height: 100%; object-fit: cover; }
+    .lb-photo-box img {
+      max-width: 100%; max-height: 100%; object-fit: contain; display: block;
+      -webkit-user-drag: none; user-select: none;
+    }
+    .lb-close {
+      position: fixed;
+      top: max(12px, env(safe-area-inset-top));
+      right: max(12px, env(safe-area-inset-right));
+      z-index: 20; width: 44px; height: 44px;
+      display: flex; align-items: center; justify-content: center;
+      background: transparent; border: 0; border-radius: 9999px;
+      color: #D1D5DB; cursor: pointer;
+      filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.75));
+      transition: color 0.15s ease, transform 0.15s ease;
+    }
+    .lb-nav {
+      position: fixed; top: 50%; transform: translateY(-50%);
+      z-index: 20; width: 48px; height: 48px;
+      display: flex; align-items: center; justify-content: center;
+      background: transparent; border: 0; border-radius: 9999px;
+      color: #D1D5DB; cursor: pointer;
+      filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.75));
+      transition: color 0.15s ease, transform 0.15s ease;
+    }
+    .lb-prev { left: max(4px, env(safe-area-inset-left)); }
+    .lb-next { right: max(4px, env(safe-area-inset-right)); }
+    .lb-close:hover, .lb-nav:hover { color: #FFFFFF; }
+    .lb-close:active { transform: scale(0.95); }
+    .lb-nav:active { transform: translateY(-50%) scale(0.95); }
+    .lb-empty {
+      max-width: 280px; padding: 28px 24px; border-radius: 16px;
+      border: 1px solid rgba(255, 255, 255, 0.15); background: rgba(11, 29, 58, 0.9);
+      color: #FAF7F0; text-align: center;
+    }
 
     /* Inputs & Accordions */
     .input, .select, .textarea {
@@ -263,20 +297,20 @@
 <body>
   <main class="app-shell" id="app"></main>
 
-  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true">
-    <div class="lb-panel">
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <span class="font-mono" id="lb-code" style="font-size:12px;color:#C59B4E;"></span>
-        <button class="btn btn-sm" id="lb-close" style="background:rgba(255,255,255,0.1);color:#fff;border-color:transparent;">닫기</button>
-      </div>
-      <div class="lb-frame">
-        <div class="lb-inner" id="lb-inner"></div>
-      </div>
-      <p id="lb-caption" style="text-align:center;font-size:14px;margin-bottom:14px;white-space:pre-line;"></p>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-        <button class="btn" id="lb-prev" style="background:rgba(255,255,255,0.08);color:#fff;border-color:rgba(255,255,255,0.15);">이전 창문</button>
-        <button class="btn" id="lb-next" style="background:rgba(255,255,255,0.08);color:#fff;border-color:rgba(255,255,255,0.15);">다음 창문</button>
-      </div>
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="원본 사진 확대 보기">
+    <button type="button" class="lb-close" id="lb-close" aria-label="닫기">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+    </button>
+    <button type="button" class="lb-nav lb-prev" id="lb-prev" aria-label="이전 사진">
+      <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+    </button>
+    <button type="button" class="lb-nav lb-next" id="lb-next" aria-label="다음 사진">
+      <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+    </button>
+    <div class="lb-track" id="lb-track">
+      <div class="lb-slide"><div class="lb-photo-box" id="lb-slot-prev"></div></div>
+      <div class="lb-slide"><div class="lb-photo-box" id="lb-slot-curr"></div></div>
+      <div class="lb-slide"><div class="lb-photo-box" id="lb-slot-next"></div></div>
     </div>
   </div>
 
@@ -444,7 +478,7 @@
     "displayTime": "오후 2시 ",
     "venueName": "PJ호텔",
     "hallName": "4F 헤스티아홀",
-    "countdownLabel": "DEPARTURE COUNTDOWN",
+    "countdownLabel": "FLIGHT SCHEDULE",
     "scheduleHeader": "FLIGHT SCHEDULE",
     "ddayCustomText": ""
   },
@@ -1196,36 +1230,223 @@
         setInterval(updateClock, 1000);
       }
 
-      // Gallery Lightbox
+      // Frameless Original-Scale Swipe Photo Lightbox
       const photos = (data.gallery.photos || []).slice(0, 24);
       const lb = document.getElementById('lightbox');
+      const lbTrack = document.getElementById('lb-track');
+      const lbSlotPrev = document.getElementById('lb-slot-prev');
+      const lbSlotCurr = document.getElementById('lb-slot-curr');
+      const lbSlotNext = document.getElementById('lb-slot-next');
+      const lbPrevBtn = document.getElementById('lb-prev');
+      const lbNextBtn = document.getElementById('lb-next');
+      const lbCloseBtn = document.getElementById('lb-close');
       let lbIndex = 0;
-      function openLightbox(idx) {
-        lbIndex = (idx + photos.length) % photos.length;
-        const p = photos[lbIndex];
-        if (!p) return;
-        document.getElementById('lb-code').textContent = 'WINDOW ' + p.windowCode + ' · ' + (lbIndex + 1) + ' / ' + photos.length;
-        document.getElementById('lb-caption').textContent = p.caption || '';
-        const inner = document.getElementById('lb-inner');
-        inner.innerHTML = '';
-        if (p.src) {
-          const img = document.createElement('img');
-          img.src = p.src;
-          img.alt = p.caption || '';
-          img.onerror = function () {
-            inner.innerHTML = '<div style="padding:20px;color:#FAF7F0;"><div style="font-size:28px;margin-bottom:8px;">✈</div><div class="font-mono" style="font-size:13px;">WINDOW ' + esc(p.windowCode) + '</div><div class="font-mono" style="font-size:11px;opacity:0.8;margin-top:6px;">' + esc(p.src) + '</div></div>';
-          };
-          inner.appendChild(img);
-        }
-        lb.classList.add('open');
+      let lbAnimating = false;
+      let lbTimer = null;
+      let lbDidDrag = false;
+      const lbRatios = {};
+
+      if (photos.length <= 1) {
+        if (lbPrevBtn) lbPrevBtn.style.display = 'none';
+        if (lbNextBtn) lbNextBtn.style.display = 'none';
       }
+
+      function applyRatioFit(img, src) {
+        const boxW = Math.max(240, window.innerWidth * 0.96);
+        const boxH = Math.max(240, window.innerHeight * 0.94);
+        const r = lbRatios[src];
+        if (!r) {
+          img.style.width = 'auto';
+          img.style.height = 'auto';
+          img.style.maxWidth = '100%';
+          img.style.maxHeight = '100%';
+          return;
+        }
+        if (r > boxW / boxH) {
+          img.style.width = '100%';
+          img.style.height = 'auto';
+          img.style.maxWidth = '100%';
+          img.style.maxHeight = '100%';
+        } else {
+          img.style.height = '100%';
+          img.style.width = 'auto';
+          img.style.maxWidth = '100%';
+          img.style.maxHeight = '100%';
+        }
+      }
+
+      function renderFallbackBox(container, p) {
+        container.innerHTML = '';
+        const box = document.createElement('div');
+        box.className = 'lb-empty';
+        box.innerHTML = '<div style="font-size:30px;opacity:0.78;margin-bottom:10px;">✈</div><div class="font-mono" style="font-size:12px;color:#E9DCC2;">' + esc((p && p.src) || '사진 미등록 슬롯') + '</div>';
+        box.addEventListener('click', (e) => e.stopPropagation());
+        container.appendChild(box);
+      }
+
+      function renderLbSlot(container, idx) {
+        if (!container || !photos.length) return;
+        const safeIdx = (idx + photos.length) % photos.length;
+        const p = photos[safeIdx];
+        container.innerHTML = '';
+        if (!p || !p.src) {
+          renderFallbackBox(container, p);
+          return;
+        }
+        const img = document.createElement('img');
+        img.src = p.src;
+        img.alt = p.caption || '';
+        img.draggable = false;
+        applyRatioFit(img, p.src);
+        img.onload = function () {
+          if (img.naturalWidth && img.naturalHeight) {
+            lbRatios[p.src] = img.naturalWidth / img.naturalHeight;
+            applyRatioFit(img, p.src);
+          }
+        };
+        img.onerror = function () {
+          renderFallbackBox(container, p);
+        };
+        img.addEventListener('click', (e) => e.stopPropagation());
+        container.appendChild(img);
+      }
+
+      function renderLbTrack() {
+        if (!photos.length) return;
+        lbTrack.style.transition = 'none';
+        lbTrack.style.transform = 'translate3d(-100%, 0, 0)';
+        renderLbSlot(lbSlotPrev, lbIndex - 1);
+        renderLbSlot(lbSlotCurr, lbIndex);
+        renderLbSlot(lbSlotNext, lbIndex + 1);
+      }
+
+      function openLightbox(idx) {
+        if (!photos.length) return;
+        if (lbTimer) { clearTimeout(lbTimer); lbTimer = null; }
+        lbAnimating = false;
+        lbIndex = (idx + photos.length) % photos.length;
+        renderLbTrack();
+        lb.classList.add('open');
+        document.body.style.overflow = 'hidden';
+      }
+
+      function closeLightbox() {
+        if (lbTimer) { clearTimeout(lbTimer); lbTimer = null; }
+        lbAnimating = false;
+        lb.classList.remove('open');
+        document.body.style.overflow = '';
+      }
+
+      function slideLightbox(dir) {
+        if (!photos.length) return;
+        if (dir !== 'reset' && photos.length <= 1) return;
+        if (lbAnimating) return;
+        lbAnimating = true;
+        if (lbTimer) { clearTimeout(lbTimer); lbTimer = null; }
+
+        if (dir === 'next') {
+          lbTrack.style.transition = 'transform 240ms cubic-bezier(0.16, 1, 0.3, 1)';
+          lbTrack.style.transform = 'translate3d(-200%, 0, 0)';
+        } else if (dir === 'prev') {
+          lbTrack.style.transition = 'transform 240ms cubic-bezier(0.16, 1, 0.3, 1)';
+          lbTrack.style.transform = 'translate3d(0%, 0, 0)';
+        } else {
+          lbTrack.style.transition = 'transform 220ms cubic-bezier(0.16, 1, 0.3, 1)';
+          lbTrack.style.transform = 'translate3d(-100%, 0, 0)';
+        }
+
+        lbTimer = setTimeout(() => {
+          lbTimer = null;
+          if (dir === 'next') lbIndex = (lbIndex + 1) % photos.length;
+          else if (dir === 'prev') lbIndex = (lbIndex - 1 + photos.length) % photos.length;
+          lbAnimating = false;
+          renderLbTrack();
+        }, dir === 'reset' ? 220 : 240);
+      }
+
+      const lbGesture = { active: false, pointerId: null, startX: 0, startY: 0, startTime: 0, axis: null, lastDx: 0 };
+      lb.addEventListener('pointerdown', (e) => {
+        if (!e.isPrimary) return;
+        if (e.target && e.target.closest('button')) return;
+        if (lbAnimating) return;
+        lbDidDrag = false;
+        lbGesture.active = true;
+        lbGesture.pointerId = e.pointerId;
+        lbGesture.startX = e.clientX;
+        lbGesture.startY = e.clientY;
+        lbGesture.startTime = Date.now();
+        lbGesture.axis = null;
+        lbGesture.lastDx = 0;
+      });
+      lb.addEventListener('pointermove', (e) => {
+        if (!lbGesture.active || lbGesture.pointerId !== e.pointerId) return;
+        const dx = e.clientX - lbGesture.startX;
+        const dy = e.clientY - lbGesture.startY;
+        if (lbGesture.axis === null) {
+          if (Math.abs(dx) > 6 || Math.abs(dy) > 6) {
+            lbGesture.axis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
+            if (lbGesture.axis === 'y') {
+              lbGesture.active = false;
+              return;
+            }
+          } else {
+            return;
+          }
+        }
+        if (lbGesture.axis === 'x') {
+          if (Math.abs(dx) > 6) lbDidDrag = true;
+          const damped = photos.length <= 1 ? dx * 0.25 : dx;
+          lbGesture.lastDx = damped;
+          lbTrack.style.transition = 'none';
+          lbTrack.style.transform = 'translate3d(calc(-100% + ' + damped + 'px), 0, 0)';
+        }
+      });
+      function finishLbGesture() {
+        if (!lbGesture.active) return;
+        lbGesture.active = false;
+        if (lbGesture.axis === 'x') {
+          const dx = lbGesture.lastDx;
+          const vw = lb.clientWidth || window.innerWidth || 390;
+          const dt = Math.max(1, Date.now() - lbGesture.startTime);
+          const velocity = Math.abs(dx) / dt;
+          if (photos.length > 1 && (Math.abs(dx) > vw * 0.18 || (Math.abs(dx) > 24 && velocity > 0.35))) {
+            slideLightbox(dx < 0 ? 'next' : 'prev');
+          } else if (Math.abs(dx) > 1) {
+            slideLightbox('reset');
+          } else {
+            lbTrack.style.transform = 'translate3d(-100%, 0, 0)';
+          }
+        }
+        setTimeout(() => { lbDidDrag = false; }, 60);
+      }
+      lb.addEventListener('pointerup', (e) => {
+        if (lbGesture.pointerId === e.pointerId) finishLbGesture();
+      });
+      lb.addEventListener('pointercancel', finishLbGesture);
+
       document.querySelectorAll('.win-btn').forEach((btn) => {
         btn.addEventListener('click', () => openLightbox(Number(btn.dataset.winIdx || 0)));
       });
-      document.getElementById('lb-close').addEventListener('click', () => lb.classList.remove('open'));
-      document.getElementById('lb-prev').addEventListener('click', () => openLightbox(lbIndex - 1));
-      document.getElementById('lb-next').addEventListener('click', () => openLightbox(lbIndex + 1));
-      lb.addEventListener('click', (e) => { if (e.target === lb) lb.classList.remove('open'); });
+      lbCloseBtn.addEventListener('click', (e) => { e.stopPropagation(); closeLightbox(); });
+      lbPrevBtn.addEventListener('click', (e) => { e.stopPropagation(); slideLightbox('prev'); });
+      lbNextBtn.addEventListener('click', (e) => { e.stopPropagation(); slideLightbox('next'); });
+      lb.addEventListener('click', () => {
+        if (lbDidDrag) return;
+        closeLightbox();
+      });
+      window.addEventListener('keydown', (e) => {
+        if (!lb.classList.contains('open')) return;
+        if (e.key === 'Escape') closeLightbox();
+        else if (e.key === 'ArrowLeft') slideLightbox('prev');
+        else if (e.key === 'ArrowRight') slideLightbox('next');
+      });
+      window.addEventListener('resize', () => {
+        if (!lb.classList.contains('open')) return;
+        [lbSlotPrev, lbSlotCurr, lbSlotNext].forEach((slot) => {
+          const img = slot && slot.querySelector('img');
+          if (img && img.getAttribute('src')) applyRatioFit(img, img.getAttribute('src'));
+        });
+      });
 
       // Copy Address & Accounts
       const copyAddrBtn = document.getElementById('copy-addr-btn');
