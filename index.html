@@ -901,10 +901,11 @@
     "line1": "We're",
     "line2": "getting",
     "line3": "married!",
+    "textScale": 160,
     "leftLabel": "",
     "rightLabel": "",
     "overlayOpacity": 0.6,
-    "durationSec": 3,
+    "durationSec": 3.6,
     "revealTarget": "greeting"
   }
 }
@@ -1284,6 +1285,7 @@
           line1: "We're",
           line2: 'getting',
           line3: 'married!',
+          textScale: 100,
           leftLabel: 'WEDDING',
           rightLabel: 'INVITATION',
           overlayOpacity: 0.38,
@@ -1307,6 +1309,7 @@
         const under2Dur = writeSec * 0.14;
         const under2Delay = under1Delay + under1Dur * 0.45;
         const overlayAlpha = Math.max(0.08, Math.min(0.75, Number(opCfg.overlayOpacity ?? 0.38)));
+        const textScaleRatio = Math.max(1, Math.min(2, Number(opCfg.textScale ?? 100) / 100));
         const photoSrc = (opCfg.photoSrc || '').trim() || ((data.gallery && data.gallery.photos && data.gallery.photos[0] && data.gallery.photos[0].src) || '');
 
         // Keep invitation hidden behind opening until slide begins
@@ -1316,6 +1319,26 @@
 
         const scrimBg = 'linear-gradient(180deg, rgba(7,14,26,' + Math.max(0.12, overlayAlpha * 0.72).toFixed(2) + ') 0%, rgba(7,14,26,' + overlayAlpha.toFixed(2) + ') 52%, rgba(7,14,26,' + Math.min(0.82, overlayAlpha + 0.16).toFixed(2) + ') 100%)';
 
+        function hexToRgbStr(hex) {
+          const clean = String(hex || '#FAF7F0').replace('#', '').trim();
+          if (clean.length === 3) {
+            const r = parseInt(clean[0] + clean[0], 16);
+            const g = parseInt(clean[1] + clean[1], 16);
+            const b = parseInt(clean[2] + clean[2], 16);
+            if (!Number.isNaN(r) && !Number.isNaN(g) && !Number.isNaN(b)) return r + ',' + g + ',' + b;
+          }
+          if (clean.length === 6) {
+            const r = parseInt(clean.slice(0, 2), 16);
+            const g = parseInt(clean.slice(2, 4), 16);
+            const b = parseInt(clean.slice(4, 6), 16);
+            if (!Number.isNaN(r) && !Number.isNaN(g) && !Number.isNaN(b)) return r + ',' + g + ',' + b;
+          }
+          return '250,247,240';
+        }
+        const greetSecCfg = (data.sections || []).find((s) => s.id === 'greeting');
+        const greetBgColor = (greetSecCfg && greetSecCfg.style && greetSecCfg.style.backgroundColor) || '#FAF7F0';
+        const mistRgb = hexToRgbStr(greetBgColor);
+
         openingRoot.innerHTML =
           '<div class="opening-splash" id="opening-splash" role="presentation">' +
           '<div class="opening-stage">' +
@@ -1323,7 +1346,7 @@
           (photoSrc ? '<img class="opening-photo" src="' + esc(photoSrc) + '" alt="웨딩 오프닝 배경 사진" referrerpolicy="no-referrer" onerror="this.style.display=\'none\'" />' : '') +
           '<div class="opening-scrim" style="background:' + scrimBg + ';"></div>' +
           '<div class="opening-center" id="opening-center" style="opacity:0;">' +
-          '<svg viewBox="0 0 360 225" style="width:82%;max-width:310px;overflow:visible;filter:drop-shadow(0 3px 12px rgba(7,14,26,0.42));">' +
+          '<svg viewBox="0 0 360 225" style="width:82%;max-width:310px;overflow:visible;' + (textScaleRatio !== 1 ? 'transform:scale(' + textScaleRatio + ');transform-origin:center center;' : '') + 'filter:drop-shadow(0 3px 12px rgba(7,14,26,0.42));">' +
           '<defs><mask id="opening-mask-export" maskUnits="userSpaceOnUse"><rect x="-40" y="-40" width="440" height="305" fill="black"/>' +
           '<path id="op-m1" d="M 65 48 Q 180 42 295 48" fill="none" stroke="white" stroke-width="70" stroke-linecap="round" pathLength="100" style="stroke-dasharray:100;stroke-dashoffset:100;"/>' +
           '<path id="op-m2" d="M 45 112 Q 180 106 315 112" fill="none" stroke="white" stroke-width="70" stroke-linecap="round" pathLength="100" style="stroke-dasharray:100;stroke-dashoffset:100;"/>' +
@@ -1337,16 +1360,78 @@
           '<line id="op-u1" x1="78" y1="201" x2="282" y2="201" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" pathLength="100" style="stroke-dasharray:100;stroke-dashoffset:100;"/>' +
           '<line id="op-u2" x1="88" y1="207" x2="272" y2="207" stroke="#FFFFFF" stroke-opacity="0.9" stroke-width="1.7" stroke-linecap="round" pathLength="100" style="stroke-dasharray:100;stroke-dashoffset:100;"/>' +
           '</svg></div>' +
+          '<div id="opening-mist" style="position:absolute;left:0;right:0;top:0;height:110px;pointer-events:none;z-index:20;opacity:0;visibility:hidden;background:linear-gradient(to bottom,rgba(' + mistRgb + ',0) 0%,rgba(' + mistRgb + ',0.16) 38%,rgba(' + mistRgb + ',0.36) 72%,rgba(' + mistRgb + ',0.52) 100%);will-change:transform,opacity;"></div>' +
           '</div></div>';
 
         const splashEl = document.getElementById('opening-splash');
         const centerEl = document.getElementById('opening-center');
+        const mistEl = document.getElementById('opening-mist');
         let fadeTimer = null;
         let slideTimer = null;
         let endTimer = null;
+        let glideRaf = null;
         let started = false;
         let phase = 'playing';
+        let dockedYVal = 380;
+        let clipTopVal = 0;
+        let expandP = 0;
         let touchY = null;
+        let touchStartP = 0;
+        let touchStartTime = 0;
+
+        function buildMaskCss(clipTop, p) {
+          const clamped = Math.max(0, Math.min(1, p));
+          const fadePx = Math.round(108 * (1 - clamped));
+          if (fadePx <= 1) return 'none';
+          const startA = (0.52 + 0.48 * clamped).toFixed(3);
+          const midA = (0.86 + 0.14 * clamped).toFixed(3);
+          const midPx = Math.round(fadePx * 0.42);
+          return 'linear-gradient(to bottom, transparent ' + Math.max(0, clipTop - 1) + 'px, rgba(0,0,0,' + startA + ') ' + clipTop + 'px, rgba(0,0,0,' + midA + ') ' + (clipTop + midPx) + 'px, #000 ' + (clipTop + fadePx) + 'px)';
+        }
+
+        function applyProgress(p) {
+          const clamped = Math.max(0, Math.min(1, p));
+          expandP = clamped;
+          const currentY = Math.round(dockedYVal * (1 - clamped));
+          const maskCss = buildMaskCss(clipTopVal, clamped);
+
+          app.style.transition = 'none';
+          app.style.transform = 'translate3d(0,' + currentY + 'px,0)';
+          app.style.maskImage = maskCss;
+          app.style.webkitMaskImage = maskCss;
+
+          if (mistEl) {
+            mistEl.style.transition = 'none';
+            mistEl.style.transform = 'translate3d(0,' + (currentY - 110) + 'px,0)';
+            mistEl.style.opacity = String(Math.max(0, 1 - clamped));
+          }
+          if (splashEl) {
+            splashEl.style.transition = 'none';
+            splashEl.style.opacity = String(Math.max(0, 1 - clamped * 1.15));
+          }
+        }
+
+        function animateProgressTo(targetP, durationMs, finishWhenDone) {
+          if (glideRaf !== null) {
+            cancelAnimationFrame(glideRaf);
+            glideRaf = null;
+          }
+          if (finishWhenDone) phase = 'expanding';
+          const startP = expandP;
+          const startTime = performance.now();
+          function step(now) {
+            const t = Math.min(1, (now - startTime) / Math.max(1, durationMs));
+            const eased = 1 - Math.pow(1 - t, 3);
+            applyProgress(startP + (targetP - startP) * eased);
+            if (t < 1) {
+              glideRaf = requestAnimationFrame(step);
+            } else {
+              glideRaf = null;
+              if (finishWhenDone) finishOpening();
+            }
+          }
+          glideRaf = requestAnimationFrame(step);
+        }
 
         function startDrawAnimations() {
           if (started) return;
@@ -1381,14 +1466,28 @@
         function onWheelLock(e) {
           if (phase === 'done' || phase === 'expanding') return;
           e.preventDefault();
-          if (phase === 'docked' && e.deltaY > 4) {
-            expandFromDocked();
+          if (phase !== 'docked') return;
+          if (glideRaf !== null) {
+            cancelAnimationFrame(glideRaf);
+            glideRaf = null;
+          }
+          const travel = Math.max(240, dockedYVal);
+          const nextP = Math.max(0, Math.min(1, expandP + e.deltaY / travel));
+          applyProgress(nextP);
+          if (nextP >= 0.96) {
+            animateProgressTo(1, 180, true);
           }
         }
         function onTouchStartLock(e) {
           if (phase === 'done' || phase === 'expanding') return;
           if (e.touches && e.touches.length === 1) {
             touchY = e.touches[0].clientY;
+            touchStartP = expandP;
+            touchStartTime = performance.now();
+            if (phase === 'docked' && glideRaf !== null) {
+              cancelAnimationFrame(glideRaf);
+              glideRaf = null;
+            }
           }
         }
         function onTouchMoveLock(e) {
@@ -1396,10 +1495,28 @@
           e.preventDefault();
           if (touchY === null || !e.touches || e.touches.length !== 1) return;
           const curY = e.touches[0].clientY;
-          if (touchY - curY > 12) {
-            touchY = null;
-            if (phase === 'playing') beginSlideUp();
-            else if (phase === 'docked') expandFromDocked();
+          const dy = touchY - curY;
+          if (phase === 'playing') {
+            if (dy > 14) {
+              touchY = null;
+              beginSlideUp();
+            }
+            return;
+          }
+          if (phase === 'docked') {
+            const travel = Math.max(240, dockedYVal);
+            const nextP = Math.max(0, Math.min(1, touchStartP + dy / travel));
+            applyProgress(nextP);
+          }
+        }
+        function onTouchEndLock(e) {
+          if (phase !== 'docked' || touchY === null) return;
+          const endY = (e.changedTouches && e.changedTouches[0] && e.changedTouches[0].clientY) || touchY;
+          const dy = touchY - endY;
+          const elapsed = performance.now() - touchStartTime;
+          touchY = null;
+          if (expandP >= 0.55 || (dy > 48 && elapsed < 260)) {
+            animateProgressTo(1, 380, true);
           }
         }
         function onKeyDownLock(e) {
@@ -1413,12 +1530,14 @@
           window.removeEventListener('wheel', onWheelLock);
           window.removeEventListener('touchstart', onTouchStartLock);
           window.removeEventListener('touchmove', onTouchMoveLock);
+          window.removeEventListener('touchend', onTouchEndLock);
           window.removeEventListener('keydown', onKeyDownLock);
         }
 
         function finishOpening() {
           phase = 'done';
           if (endTimer) { clearTimeout(endTimer); endTimer = null; }
+          if (glideRaf !== null) { cancelAnimationFrame(glideRaf); glideRaf = null; }
           cleanupListeners();
           openingRoot.innerHTML = '';
           app.style.position = '';
@@ -1426,6 +1545,8 @@
           app.style.transition = '';
           app.style.transform = '';
           app.style.clipPath = '';
+          app.style.maskImage = '';
+          app.style.webkitMaskImage = '';
           app.style.boxShadow = '';
           app.style.willChange = '';
           app.style.opacity = '';
@@ -1436,23 +1557,11 @@
 
         function expandFromDocked() {
           if (phase !== 'docked') return;
-          phase = 'expanding';
-          if (endTimer) { clearTimeout(endTimer); endTimer = null; }
-          if (splashEl) splashEl.style.opacity = '0';
-
           if (reducedMotion) {
             finishOpening();
             return;
           }
-
-          requestAnimationFrame(() => {
-            requestAnimationFrame(() => {
-              app.style.transition = 'transform 650ms cubic-bezier(0.22, 1, 0.36, 1)';
-              app.style.transform = 'translate3d(0, 0, 0)';
-            });
-          });
-
-          endTimer = setTimeout(finishOpening, 680);
+          animateProgressTo(1, 720, true);
         }
 
         function beginSlideUp() {
@@ -1465,6 +1574,7 @@
           updateProportionalScale();
           const vpH = window.innerHeight || document.documentElement.clientHeight || 820;
           const dockedY = Math.round(vpH * 0.48);
+          dockedYVal = dockedY;
           const greetingEl = document.querySelector('[data-section-id="greeting"]');
           let clipTop = 0;
 
@@ -1477,18 +1587,30 @@
           } else {
             window.scrollTo({ top: 0, behavior: 'auto' });
           }
+          clipTopVal = clipTop;
+          expandP = 0;
 
+          const startMask = buildMaskCss(clipTop, 0);
           app.style.position = 'relative';
           app.style.zIndex = '70';
-          app.style.backgroundColor = 'var(--ivory)';
-          app.style.clipPath = 'inset(' + clipTop + 'px 0 0 0 round 26px 26px 0 0)';
+          app.style.backgroundColor = greetBgColor;
+          app.style.clipPath = 'inset(' + clipTop + 'px 0 0 0)';
+          app.style.maskImage = startMask;
+          app.style.webkitMaskImage = startMask;
           app.style.transition = 'none';
           app.style.transform = 'translate3d(0,' + (reducedMotion ? dockedY : vpH) + 'px,0)';
-          app.style.boxShadow = '0 -18px 42px rgba(7, 19, 38, 0.35)';
+          app.style.boxShadow = '';
           app.style.willChange = 'transform';
           app.style.opacity = '1';
           app.style.visibility = 'visible';
           app.style.pointerEvents = 'auto';
+
+          if (mistEl) {
+            mistEl.style.transition = 'none';
+            mistEl.style.visibility = 'visible';
+            mistEl.style.opacity = '1';
+            mistEl.style.transform = 'translate3d(0,' + ((reducedMotion ? dockedY : vpH) - 110) + 'px,0)';
+          }
 
           if (reducedMotion) {
             phase = 'docked';
@@ -1499,6 +1621,10 @@
             requestAnimationFrame(() => {
               app.style.transition = 'transform 2100ms cubic-bezier(0.22, 0.8, 0.25, 1)';
               app.style.transform = 'translate3d(0,' + dockedY + 'px,0)';
+              if (mistEl) {
+                mistEl.style.transition = 'transform 2100ms cubic-bezier(0.22, 0.8, 0.25, 1)';
+                mistEl.style.transform = 'translate3d(0,' + (dockedY - 110) + 'px,0)';
+              }
             });
           });
 
@@ -1516,6 +1642,7 @@
         window.addEventListener('wheel', onWheelLock, { passive: false });
         window.addEventListener('touchstart', onTouchStartLock, { passive: true });
         window.addEventListener('touchmove', onTouchMoveLock, { passive: false });
+        window.addEventListener('touchend', onTouchEndLock, { passive: true });
         window.addEventListener('keydown', onKeyDownLock);
 
         const fontWaitTimer = setTimeout(startDrawAnimations, 350);
